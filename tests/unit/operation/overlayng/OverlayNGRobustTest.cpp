@@ -72,6 +72,14 @@ struct test_overlayngrobust_data {
         ensure_equals("unexpected overlay area", areaAB, expectedArea, 1e-12);
     }
 
+    void
+    checkOverlayArea(const std::string& a, const std::string& b, int opCode, double expectedArea)
+    {
+        std::unique_ptr<Geometry> geom_a = r.read(a);
+        std::unique_ptr<Geometry> geom_b = r.read(b);
+        ensure_equals("area A op B", OverlayNGRobust::Overlay(geom_a.get(), geom_b.get(), opCode)->getArea(), expectedArea, 1e-6);
+    }
+
     std::unique_ptr<Geometry>
     double2geom(const std::vector<double>& x, const std::vector<double>& y)
     {
@@ -139,6 +147,21 @@ void object::test<4> ()
     const std::string a = "POLYGON ((1 1, 0 0.5, 0 0, 1 1))";
     const std::string b = "POLYGON ((1 1, 0 0.49999999999999994, 0 1, 1 1))";
     checkOverlaySymmetricArea(a, b, OverlayNG::UNION, 0.5);
+}
+
+// https://github.com/libgeos/geos/issues/1344
+template<>
+template<>
+void object::test<5> ()
+{
+    set_test_name("Adjacent rectangles with nearly identical edge (GH-1344)");
+    const std::string a = "POLYGON ((-295.25030351249666 4.236074061427525, -295.08711234218333 -2.301948231163383, -314.64218025800653 -2.7900491087570383, -314.80537142831986 3.7479731838338695, -295.25030351249666 4.236074061427525))";
+    const std::string b = "POLYGON ((-275.69523559667346 4.7241749390211805, -275.53204442636013 -1.8138473535697273, -295.08711234218333 -2.3019482311633825, -295.25030351249666 4.236074061427525, -275.69523559667346 4.7241749390211805))";
+    const double area = 127.9311237202268;
+    checkOverlayArea(a, b, OverlayNG::UNION, 2 * area);
+    checkOverlayArea(a, b, OverlayNG::INTERSECTION, 0);
+    checkOverlayArea(a, b, OverlayNG::DIFFERENCE, area);
+    checkOverlayArea(a, b, OverlayNG::SYMDIFFERENCE, 2 * area);
 }
 
 #if 0
