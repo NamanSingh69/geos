@@ -262,7 +262,7 @@ OverlayNGRobust::checkResultEnvelope(const Geometry* geom0, const Geometry* geom
         return;
 
     if (! OverlayUtil::isResultEnvelopeConsistent(geom0, geom1, opCode, result))
-        throw util::TopologyException("Result envelope inconsistent with overlay operation");
+        throw geos::util::TopologyException("Result envelope inconsistent with overlay operation");
 }
 
 /*public static*/
