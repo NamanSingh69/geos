@@ -1,0 +1,26 @@
+name: check
+on: {push: {branches: ["ci/overlay"]}}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: |
+          pip install -q numpy cython setuptools wheel 2>&1 | tail -1
+          git worktree add ../base $(git merge-base HEAD origin/main)
+          for d in base new; do
+            s=$PWD; [ $d = base ] && s=$PWD/../base
+            cmake -S $s -B ../b-$d -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/$d > /dev/null
+            cmake --build ../b-$d -j4 2>&1 | grep -i "warning\|error" | head -20
+            cmake --install ../b-$d > /dev/null
+          done
+      - run: for d in base new; do echo "== $d"; ctest --test-dir ../b-$d -j4 --output-on-failure 2>&1 | tail -60; done
+      - run: |
+          for d in base new; do
+            python -m venv ../v-$d
+            GEOS_CONFIG=$HOME/$d/bin/geos-config ../v-$d/bin/pip install -q --no-binary shapely shapely
+            LD_LIBRARY_PATH=$HOME/$d/lib ../v-$d/bin/python hunt/compare.py hunt/cases.json $d.out 150000
+          done
+          python hunt/diffout.py base.out new.out
