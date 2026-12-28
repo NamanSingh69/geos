@@ -1,0 +1,25 @@
+name: check
+on: {push: {branches: ["ci/**"]}}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          pip install -q shapely==2.1.2 numpy
+          cp -r hunt /tmp/hunt; git fetch -q https://github.com/libgeos/geos.git "refs/tags/*:refs/tags/*"
+          cat > /tmp/t.sh <<'X'
+          rm -rf /tmp/b; cmake -S . -B /tmp/b -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DBUILD_GEOSOP=OFF > /dev/null 2>&1 || exit 125
+          cmake --build /tmp/b -j4 --target geos_c > /tmp/log 2>&1 || exit 125
+          python /tmp/hunt/capi.py $(find /tmp/b -name libgeos_c.so | head -1) /tmp/hunt/cases.json /tmp/o 0 | grep -E "^(1342|1343|1344|965) " > /tmp/res; cat /tmp/res
+          test -s /tmp/res || exit 125
+          if grep -E "^(1342|1343|1344) " /tmp/res | grep -q BAD; then exit 0; else exit 1; fi
+          X
+          git worktree add -f /tmp/w 3.14.1; cd /tmp/w
+          for t in 3.14.1 3.14.2 3.15.0 3.15.1; do git checkout -q $t; echo "== $t"; bash /tmp/t.sh || echo "none wrong or failed: $?"; done
+          M=$(git merge-base 3.14.1 origin/main); git checkout -q $M; echo "== merge-base $M"; bash /tmp/t.sh || echo "not wrong $?"
+          git bisect start --term-old=wrong --term-new=right; git bisect right 3.15.0; git bisect wrong $M; git bisect run bash /tmp/t.sh; git bisect log | tail -5
