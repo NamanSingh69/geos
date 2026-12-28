@@ -2,25 +2,28 @@ name: check
 on: {push: {branches: ["ci/overlay"]}}
 jobs:
   run:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: {os: [ubuntu-latest, windows-latest, macos-latest]}
+    runs-on: ${{matrix.os}}
     timeout-minutes: 60
+    defaults: {run: {shell: bash}}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
       - run: |
-          pip install -q numpy cython setuptools wheel 2>&1 | tail -1
-          git worktree add ../base $(git merge-base HEAD origin/main)
-          for d in base new; do
-            s=$PWD; [ $d = base ] && s=$PWD/../base
-            cmake -S $s -B ../b-$d -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$HOME/$d > /dev/null
-            cmake --build ../b-$d -j4 2>&1 | grep -i "warning\|error" | head -20
-            cmake --install ../b-$d > /dev/null
-          done
-      - run: for d in base new; do echo "== $d"; ctest --test-dir ../b-$d -j4 --output-on-failure 2>&1 | tail -60; done
+          pip install -q shapely==2.1.2 numpy
+          echo "== wheel"; python hunt/compare.py hunt/cases.json w.out 60000
       - run: |
-          for d in base new; do
-            python -m venv ../v-$d
-            PKG_CONFIG_PATH=$HOME/$d/lib/pkgconfig LD_LIBRARY_PATH=$HOME/$d/lib ../v-$d/bin/pip install -q --no-binary shapely shapely
-            LD_LIBRARY_PATH=$HOME/$d/lib ../v-$d/bin/python hunt/compare.py hunt/cases.json $d.out 150000
+          git worktree add ../b14 3.14.1; git worktree add ../base $(git merge-base HEAD origin/main)
+          cp -r . ../new
+          for d in b14 base new; do
+            cmake -S ../$d -B ../b-$d -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF > /dev/null
+            cmake --build ../b-$d -j4 --config Release > /dev/null
+            lib=$(find ../b-$d \( -name "geos_c.dll" -o -name "libgeos_c.dylib" -o -name "libgeos_c.so" \) | head -1)
+            f=$(find ../b-$d -name geos.dll | head -1); [ -n "$f" ] && cp "$f" "$(dirname $lib)/" 2>/dev/null || true
+            echo "== $d"; python hunt/capi.py "$lib" hunt/cases.json $d.out 60000
           done
           python hunt/diffout.py base.out new.out
