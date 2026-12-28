@@ -276,6 +276,59 @@ OverlayUtil::isResultAreaConsistent(
     return isConsistent;
 }
 
+/* Tests if an envelope covers another one, except for a fraction of its size. */
+static bool
+coversMost(const Envelope& env, const Envelope& target, double tolFraction)
+{
+    if (target.isNull()) return true;
+    if (env.isNull()) return false;
+    double tol = tolFraction * std::max(target.getWidth(), target.getHeight());
+    return env.getMinX() <= target.getMinX() + tol
+        && env.getMaxX() >= target.getMaxX() - tol
+        && env.getMinY() <= target.getMinY() + tol
+        && env.getMaxY() >= target.getMaxY() - tol;
+}
+
+/* public static */
+bool
+OverlayUtil::isResultEnvelopeConsistent(
+    const Geometry* geom0, const Geometry* geom1,
+    int opCode, const Geometry* result)
+{
+    if (geom0 == nullptr || geom1 == nullptr)
+        return true;
+
+    const Envelope& envA = *geom0->getEnvelopeInternal();
+    const Envelope& envB = *geom1->getEnvelopeInternal();
+    const Envelope& envResult = *result->getEnvelopeInternal();
+    const double tol = ENVELOPE_HEURISTIC_TOLERANCE;
+
+    switch (opCode) {
+    case OverlayNG::INTERSECTION:
+        return coversMost(envA, envResult, tol)
+            && coversMost(envB, envResult, tol);
+    case OverlayNG::DIFFERENCE: {
+        //-- the extremes of A are either in the result or in B
+        Envelope env(envResult);
+        env.expandToInclude(envB);
+        return coversMost(envA, envResult, tol)
+            && coversMost(env, envA, tol);
+    }
+    case OverlayNG::SYMDIFFERENCE: {
+        //-- the extremes of the inputs are either in the result or in both inputs
+        Envelope env;
+        envA.intersection(envB, env);
+        env.expandToInclude(envResult);
+        return coversMost(env, envA, tol)
+            && coversMost(env, envB, tol);
+    }
+    case OverlayNG::UNION:
+        return coversMost(envResult, envA, tol)
+            && coversMost(envResult, envB, tol);
+    }
+    return true;
+}
+
 
 /*public static*/
 std::unique_ptr<Geometry>
