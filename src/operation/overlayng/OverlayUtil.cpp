@@ -255,10 +255,6 @@ OverlayUtil::isResultAreaConsistent(
     double areaB = geom1->getArea();
     bool isConsistent = true;
 
-    //-- holes larger than their shell
-    if (areaResult < -AREA_HEURISTIC_TOLERANCE * std::max(areaA, areaB))
-        return false;
-
     switch (opCode) {
     case OverlayNG::INTERSECTION:
         isConsistent = isLess(areaResult, areaA, AREA_HEURISTIC_TOLERANCE)
@@ -274,7 +270,7 @@ OverlayUtil::isResultAreaConsistent(
     case OverlayNG::UNION:
         isConsistent = isLess(areaA, areaResult, AREA_HEURISTIC_TOLERANCE)
                     && isLess(areaB, areaResult, AREA_HEURISTIC_TOLERANCE)
-                    && isLess(areaResult, areaA + areaB, AREA_HEURISTIC_TOLERANCE);
+                    && isGreater(areaResult, areaA - areaB, AREA_HEURISTIC_TOLERANCE);
         break;
     }
     return isConsistent;

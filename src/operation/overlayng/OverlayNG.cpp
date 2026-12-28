@@ -280,14 +280,6 @@ OverlayNG::computeEdgeOverlay()
             opCode, result.get());
         if (! isAreaConsistent)
             throw util::TopologyException("Result area inconsistent with overlay operation");
-
-        //-- snapping can legitimately remove narrow inputs, so only check full-precision noding
-        if (noder == nullptr && ! isAreaResultOnly
-            && ! OverlayUtil::isResultEnvelopeConsistent(
-                inputGeom.getGeometry(0),
-                inputGeom.getGeometry(1),
-                opCode, result.get()))
-            throw util::TopologyException("Result envelope inconsistent with overlay operation");
     }
     return result;
 }

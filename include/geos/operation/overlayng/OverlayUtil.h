@@ -205,10 +205,10 @@ public:
     * comparing the envelopes of the input and result.
     * It detects results which are missing an input, or contain one
     * which should not be there, where the areas look plausible
-    * (e.g. https://github.com/libgeos/geos/issues/1344).
+    * (e.g. https://github.com/libgeos/geos/issues/965).
     * <p>
-    * <b>Note:</b> - this check is only safe for full-precision noding.
-    * Narrow inputs can collapse if vertices are snapped or rounded.
+    * <b>Note:</b> - this check is only safe if the precision model is floating.
+    * It should also be safe for snapping noding if the distance tolerance is reasonably small.
     *
     * @param geom0 input geometry 0
     * @param geom1 input geometry 1
