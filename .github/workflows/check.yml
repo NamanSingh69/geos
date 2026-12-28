@@ -1,5 +1,5 @@
 name: check
-on: {push: {branches: ["ci/overlay"]}}
+on: {push: {branches: ["ci/**"]}}
 jobs:
   run:
     runs-on: ubuntu-latest
