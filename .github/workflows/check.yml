@@ -1,0 +1,26 @@
+name: check
+on: {push: {branches: ["ci/**"]}}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          pip install -q shapely==2.1.2 numpy
+          mkdir data; for x in 12737463/dissolve_error 12748679/dissolve_error2 12761966/dissolve_error3; do curl -sL -o data/$(basename $x).txt https://github.com/libgeos/geos/files/$x.txt; done; curl -sL -o f.zip https://github.com/user-attachments/files/35232239/geos-overlay-full-case.zip; unzip -joq f.zip -d data; ls -l data
+          git worktree add ../base $(git merge-base HEAD origin/main); cp -r . ../new
+          for d in base new; do
+            cmake -S ../$d -B ../b-$d -DCMAKE_BUILD_TYPE=Release > /dev/null
+            cmake --build ../b-$d -j4 2>&1 | grep -iE "warning:|error:" | head
+            ctest --test-dir ../b-$d -j4 2>&1 | grep -E "tests passed|\*\*\*"
+            lib=$(find ../b-$d -name "libgeos_c.so" | head -1)
+            echo "== $d"; python hunt/unary.py $lib data/dissolve*.txt || true; python hunt/full1620.py $lib || true
+            python hunt/capi.py $lib hunt/cases.json $d.out 100000
+          done
+          cp hunt/unary.py /tmp; cp ../new/tests/unit/operation/overlayng/OverlayNGRobustTest.cpp ../base/tests/unit/operation/overlayng/
+          cmake --build ../b-base -j4 > /dev/null; ctest --test-dir ../b-base -R overlayng-OverlayNGRobust --output-on-failure 2>&1 | tail -25
+          python hunt/diffout.py base.out new.out
