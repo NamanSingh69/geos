@@ -20,7 +20,7 @@ jobs:
       - run: |
           for d in base new; do
             python -m venv ../v-$d
-            GEOS_CONFIG=$HOME/$d/bin/geos-config ../v-$d/bin/pip install -q --no-binary shapely shapely
+            PKG_CONFIG_PATH=$HOME/$d/lib/pkgconfig LD_LIBRARY_PATH=$HOME/$d/lib ../v-$d/bin/pip install -q --no-binary shapely shapely
             LD_LIBRARY_PATH=$HOME/$d/lib ../v-$d/bin/python hunt/compare.py hunt/cases.json $d.out 150000
           done
           python hunt/diffout.py base.out new.out
