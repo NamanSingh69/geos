@@ -84,6 +84,13 @@ private:
     static std::unique_ptr<Geometry> overlaySnapTol(
         const Geometry* geom0, const Geometry* geom1, int opCode, double snapTol);
 
+    /**
+    * Throws a TopologyException if the result envelope is not consistent
+    * with the inputs, so that the next strategy is tried.
+    */
+    static void checkResultEnvelope(
+        const Geometry* geom0, const Geometry* geom1, int opCode, const Geometry* result);
+
     static double snapTolerance(const Geometry* geom);
 
     /**

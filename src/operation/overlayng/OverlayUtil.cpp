@@ -276,6 +276,74 @@ OverlayUtil::isResultAreaConsistent(
     return isConsistent;
 }
 
+/*
+ * Computes the distance tolerance for comparing the envelope of a result to an input.
+ * This is a fraction of the size of the input, but always more than
+ * the distance vertices can move due to noding or snapping.
+ */
+static double
+envelopeTolerance(const Envelope& env, double sizeFraction, double magnitudeFraction)
+{
+    if (env.isNull()) return 0;
+    double magnitude = std::max({ std::abs(env.getMinX()), std::abs(env.getMaxX()),
+                                  std::abs(env.getMinY()), std::abs(env.getMaxY()) });
+    return sizeFraction * std::max(env.getWidth(), env.getHeight())
+        + magnitudeFraction * magnitude;
+}
+
+/* Tests if an envelope covers another one, up to a distance tolerance. */
+static bool
+covers(const Envelope& env, const Envelope& target, double tol)
+{
+    if (target.isNull()) return true;
+    if (env.isNull()) return false;
+    return env.getMinX() <= target.getMinX() + tol
+        && env.getMaxX() >= target.getMaxX() - tol
+        && env.getMinY() <= target.getMinY() + tol
+        && env.getMaxY() >= target.getMaxY() - tol;
+}
+
+/* public static */
+bool
+OverlayUtil::isResultEnvelopeConsistent(
+    const Geometry* geom0, const Geometry* geom1,
+    int opCode, const Geometry* result)
+{
+    if (geom0 == nullptr || geom1 == nullptr)
+        return true;
+
+    const Envelope& envA = *geom0->getEnvelopeInternal();
+    const Envelope& envB = *geom1->getEnvelopeInternal();
+    const Envelope& envResult = *result->getEnvelopeInternal();
+    const double tolA = envelopeTolerance(envA, ENVELOPE_HEURISTIC_TOLERANCE, ENVELOPE_SNAP_TOLERANCE);
+    const double tolB = envelopeTolerance(envB, ENVELOPE_HEURISTIC_TOLERANCE, ENVELOPE_SNAP_TOLERANCE);
+
+    switch (opCode) {
+    case OverlayNG::INTERSECTION:
+        return covers(envA, envResult, tolA)
+            && covers(envB, envResult, tolB);
+    case OverlayNG::DIFFERENCE: {
+        //-- the extremes of A are either in the result or in B
+        Envelope env(envResult);
+        env.expandToInclude(envB);
+        return covers(envA, envResult, tolA)
+            && covers(env, envA, tolA);
+    }
+    case OverlayNG::SYMDIFFERENCE: {
+        //-- the extremes of the inputs are either in the result or in both inputs
+        Envelope env;
+        envA.intersection(envB, env);
+        env.expandToInclude(envResult);
+        return covers(env, envA, tolA)
+            && covers(env, envB, tolB);
+    }
+    case OverlayNG::UNION:
+        return covers(envResult, envA, tolA)
+            && covers(envResult, envB, tolB);
+    }
+    return true;
+}
+
 
 /*public static*/
 std::unique_ptr<Geometry>
